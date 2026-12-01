@@ -67,7 +67,8 @@ struct event_group final : public ::k_event
     /// @remark Thread and ISR context callable
     [[nodiscard]] zephyr::events get() const
     {
-        return ::k_event_clear(const_cast<event_group*>(this), 0);
+        // k_event_clear() only reports the events it is asked to clear
+        return ::k_event_test(const_cast<event_group*>(this), UINT32_MAX);
     }
 
     /// @brief  Blocks the current thread until any of the provided flags is raised.

@@ -4,6 +4,7 @@
 #include "zephyr/message_queue.hpp"
 #include "zephyr/polling.hpp"
 #include "zephyr/semaphore.hpp"
+#include "zephyr/slist.hpp"
 #include "zephyr/thread.hpp"
 #include "zephyr/tick_timer.hpp"
 #include "zephyr/work_queue.hpp"
@@ -82,6 +83,21 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = queue.empty();
     std::ignore = queue.full();
     queue.flush();
+
+    zephyr::slist list;
+    zephyr::slist other_list;
+    zephyr::slist::node node{};
+    zephyr::slist::node other_node{};
+    list.push_back(node);
+    list.push_front(other_node);
+    std::ignore = list.empty();
+    std::ignore = list.front();
+    std::ignore = list.back();
+    std::ignore = list.contains(node);
+    std::ignore = list.splice_if(other_list, [](const zephyr::slist::node& /*n*/) { return true; });
+    std::ignore = other_list.remove(node);
+    std::ignore = other_list.pop_front();
+    list.clear();
 
     zephyr::signal signal;
     signal.raise(1);

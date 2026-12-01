@@ -8,6 +8,7 @@ chrono-friendly and RAII-style helpers for common Zephyr primitives:
 - `this_thread` helpers (sleep/yield)
 - counting and binary `semaphore`
 - `message_queue` with blocking/timeout variants
+- `slist` intrusive singly linked list (`sys_slist_t`)
 - `poll` helpers and `signal`/`poll_event`
 - `work` and `work_poll` wrappers
 
