@@ -117,6 +117,7 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     thread.set_priority(2);
     thread.suspend();
     thread.resume();
+    thread.wakeup();
     std::ignore = thread.join();
     std::ignore = thread.join(rel_time);
     thread.abort();

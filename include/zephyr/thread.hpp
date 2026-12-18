@@ -37,6 +37,9 @@ class thread final : public ::k_thread
     void suspend() { ::k_thread_suspend(this); }
     void resume() { ::k_thread_resume(this); }
 
+    /// @brief  Ends the thread's sleep early; no effect if the thread is not sleeping.
+    void wakeup() { ::k_wakeup(this); }
+
     void abort() { ::k_thread_abort(this); }
 
     template <size_t STACK_SIZE, class Rep = tick_timer::rep, class Period = tick_timer::period>
