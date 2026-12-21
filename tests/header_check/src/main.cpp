@@ -7,6 +7,7 @@
 #include "zephyr/slist.hpp"
 #include "zephyr/thread.hpp"
 #include "zephyr/tick_timer.hpp"
+#include "zephyr/version.hpp"
 #include "zephyr/work_queue.hpp"
 
 #include <array>
@@ -34,8 +35,14 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = zephyr::to_ticks(rel_time);
     std::ignore = zephyr::to_ticks(zephyr::tick_timer::now());
     std::ignore = zephyr::to_timeout(rel_time);
+#ifdef CONFIG_TIMEOUT_64BIT
     std::ignore = zephyr::to_timeout(zephyr::tick_timer::now());
+#endif
+    std::ignore = zephyr::to_ticks(zephyr::forever);
+    std::ignore = zephyr::to_ticks(std::chrono::duration<double>{0.5});
+    std::ignore = zephyr::duration_until(std::chrono::steady_clock::now() + rel_time);
     std::ignore = zephyr::duration_until(abs_time);
+    std::ignore = zephyr::kernel_version().diff_depth(zephyr::version_number{});
 
     {
         zephyr::spinlock lock{};
@@ -49,6 +56,8 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = semaphore.try_acquire();
     std::ignore = semaphore.try_acquire_for(rel_time);
     std::ignore = semaphore.try_acquire_until(abs_time);
+    std::ignore = semaphore.get_count();
+    static_assert(zephyr::binary_semaphore::max() == 1);
 
     zephyr::event_group event_group;
     std::ignore = event_group.set(1U);
@@ -69,20 +78,29 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = event_group.shared_wait_all_until(1U, abs_time);
 
     zephyr::message_queue_instance<int, 4> queue;
-    queue.post(1);
-    std::ignore = queue.try_post(1);
-    std::ignore = queue.try_post_for(1, rel_time);
-    std::ignore = queue.try_post_until(1, abs_time);
-    std::ignore = queue.get();
-    std::ignore = queue.try_get();
-    std::ignore = queue.try_get_for(rel_time);
-    std::ignore = queue.try_get_until(abs_time);
-    std::ignore = queue.peek();
-    std::ignore = queue.size();
-    std::ignore = queue.free_space();
-    std::ignore = queue.empty();
-    std::ignore = queue.full();
-    queue.flush();
+    static_assert(zephyr::message_queue_instance<int, 4>::max_size() == 4);
+    zephyr::message_queue<int>& queue_ref = queue;
+    int msg{};
+    queue_ref.push(1);
+    std::ignore = queue_ref.try_push(1);
+    std::ignore = queue_ref.try_push_for(1, rel_time);
+    std::ignore = queue_ref.try_push_until(1, abs_time);
+    std::ignore = queue_ref.pop();
+    std::ignore = queue_ref.try_pop(msg);
+    std::ignore = queue_ref.try_pop_for(msg, rel_time);
+    std::ignore = queue_ref.try_pop_until(msg, abs_time);
+    std::ignore = queue_ref.try_pop();
+    std::ignore = queue_ref.try_pop_for(rel_time);
+    std::ignore = queue_ref.try_pop_until(abs_time);
+    const zephyr::message_queue<int>& const_queue = queue;
+    std::ignore = const_queue.try_peek(msg);
+    std::ignore = const_queue.try_peek();
+    std::ignore = const_queue.size();
+    std::ignore = const_queue.free_space();
+    std::ignore = const_queue.max_size();
+    std::ignore = const_queue.empty();
+    std::ignore = const_queue.full();
+    queue_ref.clear();
 
     zephyr::slist list;
     zephyr::slist other_list;
@@ -104,9 +122,13 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = signal.check();
     signal.reset();
 
-    std::array<::k_poll_event, 3> events{zephyr::poll_event{signal}, zephyr::poll_event{queue},
-                                         zephyr::poll_event{semaphore}};
-    std::ignore = zephyr::poll_for(events, zephyr::tick_timer::duration{1});
+    std::array<::k_poll_event, 3> events{
+        zephyr::poll_event{signal},
+        zephyr::poll_event{queue},
+        zephyr::poll_event{semaphore},
+    };
+    std::ignore = zephyr::poll_for(events, rel_time);
+    std::ignore = zephyr::poll_until(events, abs_time);
 
     zephyr::thread thread{test_stack, thread_entry, nullptr, nullptr, nullptr, 1};
     zephyr::thread delayed_thread{test_stack, thread_entry, nullptr, nullptr, nullptr, 1,
@@ -118,25 +140,28 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     thread.suspend();
     thread.resume();
     thread.wakeup();
-    std::ignore = thread.join();
-    std::ignore = thread.join(rel_time);
+    thread.join();
+    std::ignore = thread.try_join_for(rel_time);
+    std::ignore = thread.try_join_until(abs_time);
     thread.abort();
-    std::ignore = zephyr::thread::current();
+    std::ignore = zephyr::thread::get_current();
     zephyr::this_thread::yield();
     std::ignore = zephyr::this_thread::can_yield();
     std::ignore = zephyr::this_thread::preemptible();
     zephyr::this_thread::sleep_for(zephyr::tick_timer::duration{1});
+    zephyr::this_thread::sleep_for(zephyr::forever);
     zephyr::this_thread::sleep_for(rel_time);
     zephyr::this_thread::sleep_until(abs_time);
 
     zephyr::work work{work_handler};
     std::ignore = work.submit();
+    std::ignore = work.submit(k_sys_work_q);
     std::ignore = work.cancel();
     std::ignore = work.is_pending();
 
     zephyr::work_poll work_poll{poll_work_handler};
     std::array<zephyr::poll_event, 1> work_events{zephyr::poll_event{signal}};
-    std::ignore = work_poll.submit(work_events, zephyr::tick_timer::duration{1});
+    std::ignore = work_poll.submit(work_events, rel_time);
     std::ignore = work_poll.cancel();
 
     zephyr::work_delayable delayable{delayable_work_handler};
@@ -145,6 +170,8 @@ void delayable_work_handler(zephyr::work_delayable* /*work*/) {}
     std::ignore = delayable.remaining_time();
     std::ignore = delayable.schedule(rel_time);
     std::ignore = delayable.reschedule(rel_time);
+    std::ignore = delayable.schedule(k_sys_work_q, rel_time);
+    std::ignore = delayable.reschedule(k_sys_work_q, rel_time);
     std::ignore = delayable.cancel();
 }
 } // namespace

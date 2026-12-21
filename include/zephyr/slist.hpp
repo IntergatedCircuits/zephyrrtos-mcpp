@@ -10,24 +10,38 @@ namespace zephyr
 ///         one list at a time.
 /// @note   The list isn't thread-safe, protect it with a @ref critical_section when it is
 ///         shared with ISRs or other threads.
-struct slist : public ::sys_slist_t
+class slist final : public ::sys_slist_t
 {
+  public:
     using node = ::sys_snode_t;
 
     /// @brief  Constructs an empty list, constant-initialized when the list is static.
     constexpr slist() : ::sys_slist_t{} {}
+    // a copy would share the nodes, so the list is neither copyable nor movable
     slist(const slist&) = delete;
     slist& operator=(const slist&) = delete;
     slist(slist&&) = delete;
     slist& operator=(slist&&) = delete;
     ~slist() = default;
 
+    /// @brief  Determines if the list is empty.
+    /// @return true if the list has no nodes, false otherwise
     [[nodiscard]] bool empty() const { return ::sys_slist_is_empty(const_cast<slist*>(this)); }
 
+    /// @brief  The first node of the list.
+    /// @return the first node, or nullptr if the list is empty
     [[nodiscard]] node* front() const { return ::sys_slist_peek_head(const_cast<slist*>(this)); }
+
+    /// @brief  The last node of the list.
+    /// @return the last node, or nullptr if the list is empty
     [[nodiscard]] node* back() const { return ::sys_slist_peek_tail(const_cast<slist*>(this)); }
 
+    /// @brief  Links the node to the end of the list.
+    /// @param  n: the node to link, which isn't linked into any list
     void push_back(node& n) { ::sys_slist_append(this, &n); }
+
+    /// @brief  Links the node to the beginning of the list.
+    /// @param  n: the node to link, which isn't linked into any list
     void push_front(node& n) { ::sys_slist_prepend(this, &n); }
 
     /// @brief  Unlinks the first node of the list.
@@ -35,9 +49,12 @@ struct slist : public ::sys_slist_t
     node* pop_front() { return ::sys_slist_get(this); }
 
     /// @brief  Checks whether the node is linked into this list. Walks the list.
+    /// @param  n: the node to look for
+    /// @return true if the node is in this list
     [[nodiscard]] bool contains(const node& n) const { return ::sys_slist_find(this, &n, nullptr); }
 
     /// @brief  Unlinks the node from the list. Walks the list.
+    /// @param  n: the node to unlink
     /// @return true if the node was found and unlinked
     bool remove(node& n) { return ::sys_slist_find_and_remove(this, &n); }
 

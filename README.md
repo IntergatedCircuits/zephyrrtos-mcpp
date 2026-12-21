@@ -1,4 +1,3 @@
-
 # zephyrrtos-mcpp
 
 Lightweight, header-only C++ wrappers around Zephyr RTOS C APIs. This small library provides
@@ -16,6 +15,17 @@ Headers are located in `include/zephyr/`. Licensed under Apache-2.0.
 
 Usage: include the headers from your Zephyr C++ component and build as part of a Zephyr
 project (no separate build step required).
+
+## Conventions
+
+- The wrappers are the kernel objects (they derive from the `k_*` structs), so they are neither
+  copyable nor movable.
+- Timed operations come in pairs: `_for` takes a `std::chrono::duration`, `_until` a
+  `std::chrono::time_point` of any clock. Functions that can fail or time out return `bool`
+  (or `std::optional`), and are `[[nodiscard]]`, as are the queries.
+- Durations are converted to ticks rounding up, so a wait lasts at least the given time.
+  Finite durations saturate below `zephyr::forever`, and negative ones mean no wait.
+  `zephyr::forever` is the only value that waits indefinitely.
 
 ## Development
 
